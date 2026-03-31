@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 import os
 import pickle
+import base64
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
 from googleapiclient.discovery import build
@@ -12,17 +14,31 @@ KST = ZoneInfo('Asia/Seoul')
 
 def get_calendar_service():
     creds = None
-    if os.path.exists('token.pickle'):
+
+    # Railway 환경변수에서 토큰 읽기
+    google_token = os.getenv("GOOGLE_TOKEN")
+    if google_token:
+        token_data = base64.b64decode(google_token)
+        creds = pickle.loads(token_data)
+
+    # 로컬 token.pickle 읽기
+    elif os.path.exists('token.pickle'):
         with open('token.pickle', 'rb') as f:
             creds = pickle.load(f)
+
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
+            # 갱신된 토큰 저장
+            if os.path.exists('token.pickle'):
+                with open('token.pickle', 'wb') as f:
+                    pickle.dump(creds, f)
         else:
             flow = InstalledAppFlow.from_client_secrets_file('credentials.json', SCOPES)
             creds = flow.run_local_server(port=0)
-        with open('token.pickle', 'wb') as f:
-            pickle.dump(creds, f)
+            with open('token.pickle', 'wb') as f:
+                pickle.dump(creds, f)
+
     return build('calendar', 'v3', credentials=creds)
 
 def add_event(title, date_str, time_str, description=""):
@@ -38,12 +54,12 @@ def add_event(title, date_str, time_str, description=""):
         if description.strip():
             event['description'] = description.strip()
         service.events().insert(calendarId='primary', body=event).execute()
-        result = f"✅ 일정 추가 완료!\n📅 {dt.strftime('%Y년 %m월 %d일 %H:%M')}\n📌 {title.strip()}"
+        result = f"✅ Event added!\n📅 {dt.strftime('%Y-%m-%d %H:%M')}\n📌 {title.strip()}"
         if description.strip():
             result += f"\n📝 {description.strip()}"
         return result
     except Exception as e:
-        return f"❌ 일정 추가 실패: {e}"
+        return f"❌ Failed to add event: {e}"
 
 def get_events(date_str):
     try:
@@ -85,17 +101,17 @@ def format_events(events, date_str):
     else:
         target = datetime.strptime(date_str, "%Y-%m-%d").replace(tzinfo=KST)
 
-    date_label = target.strftime('%m월 %d일')
+    date_label = target.strftime('%B %d')
 
     if not events:
-        return f"📅 {date_label} 일정이 없습니다."
+        return f"📅 No events on {date_label}."
 
-    result = f"📅 {date_label} 일정 {len(events)}개:\n\n"
+    result = f"📅 {date_label} — {len(events)} event(s):\n\n"
     for e in events:
         t = e['start'].get('dateTime', e['start'].get('date'))
         if 'T' in t:
             t = datetime.fromisoformat(t).strftime('%H:%M')
-        title = e.get('summary', '제목없음')
+        title = e.get('summary', 'No title')
         location = e.get('location', '')
         description = e.get('description', '')
         result += f"• {t} {title}\n"
