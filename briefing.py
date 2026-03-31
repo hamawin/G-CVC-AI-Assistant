@@ -14,8 +14,9 @@ load_dotenv()
 client = anthropic.Anthropic(api_key=os.getenv("CLAUDE_API_KEY"))
 KST = ZoneInfo('Asia/Seoul')
 
-SYSTEM_PROMPT = """당신은 하형석님의 개인 AI 비서입니다.
-갤럭시코퍼레이션 임원이며 CVC 설립 준비 중입니다."""
+SYSTEM_PROMPT = """You are a personal AI assistant for Hyung-Seok Ha.
+He is an executive at Galaxy Corporation, preparing to establish a CVC (Corporate Venture Capital) and Global Investment Group.
+Always respond in English."""
 
 def shorten(url):
     try:
@@ -39,42 +40,42 @@ def generate_briefing():
     for i, a in enumerate(articles[:15], 1):
         news_text += f"[{i}] {a['title']}\n   {a['summary'][:500]}\n   LINK:{a['link']}\n\n"
 
-    prompt = f"""오늘은 {today_str}입니다.
+    prompt = f"""Today is {today_str}.
 
-[오늘 일정 원본]
+[Today's Schedule]
 {calendar_text}
 
-[날씨]
+[Weather]
 {weather_text}
 
-[오늘의 뉴스]
+[Today's News]
 {news_text}
 
-모닝 브리핑을 아래 형식으로 작성해주세요.
+Please write a morning briefing in the following format:
 
-🌅 {today_str} 모닝 브리핑
+🌅 {today_str} Morning Briefing
 
-📅 오늘의 일정
-(규칙:
-- "시간 제목 / 설명" 형식으로만 작성
-- 예: 12:00 점심약속 / 범준 부장님
-- AI가 임의로 추가한 말 절대 금지
-- 원본 내용 그대로만 사용)
+📅 Today's Schedule
+(Rules:
+- Format: "HH:MM Title / Description"
+- Example: 12:00 Lunch / with Jason
+- Do NOT add any AI-generated comments
+- Use original content only)
 
 {weather_text}
 
-📰 오늘의 핵심 뉴스 TOP3
-(규칙:
-- 하형석님에게 가장 관련 있는 3개 선택
-- 빈줄 없이 바로 뉴스 시작
-- 각 뉴스 형식:
-  [제목]
-  요약 2줄
-  LINK:해당뉴스의LINK값 ← 반드시 원본 LINK: 값 그대로 복사
-- 뉴스 사이 빈줄 하나)
+📰 Top 3 Key News
+(Rules:
+- Select 3 most relevant news for Hyung-Seok Ha
+- Start news immediately after header, no blank line
+- Format for each news:
+  [Title]
+  2-line summary
+  LINK:exact LINK value from news list
+- One blank line between news items)
 
-💡 오늘의 명언
-(투자, 비즈니스, 리더십 관련 명언 1개만, 출처 포함, 영어 또는 한국어 중 하나로만 출력, 번역 없이 하나만)"""
+💡 Quote of the Day
+(1 quote only, related to investment/business/leadership, include source, English or Korean, no translation)"""
 
     response = client.messages.create(
         model="claude-haiku-4-5-20251001",
